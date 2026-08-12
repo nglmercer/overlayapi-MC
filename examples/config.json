@@ -1,0 +1,44 @@
+{
+  "api": {
+    "enabled": true,
+    "bind": "127.0.0.1",
+    "port": 8765,
+    "authRequired": true,
+    "maxRequestBytes": 65536,
+    "backlog": 16
+  },
+  "alerts": {
+    "maxQueued": 32,
+    "maxActive": 3,
+    "defaultDurationMs": 5000,
+    "maxDurationMs": 30000,
+    "duplicateEventRetentionMs": 300000,
+    "maxElementsPerAlert": 16,
+    "commandQueueCapacity": 256
+  },
+  "media": {
+    "allowRemoteHttps": true,
+    "allowRemoteHttp": false,
+    "allowPrivateNetworks": false,
+    "allowedHosts": [],
+    "maxDownloadBytes": 20971520,
+    "maxImagePixels": 16777216,
+    "maxVideoWidth": 1920,
+    "maxVideoHeight": 1080,
+    "maxConcurrentDownloads": 4,
+    "maxConcurrentVideos": 2,
+    "connectTimeoutMs": 5000,
+    "readTimeoutMs": 15000,
+    "maxRedirects": 3
+  },
+  "cache": {
+    "enabled": true,
+    "maxDiskBytes": 268435456,
+    "maxEntries": 1000,
+    "maxAgeDays": 30,
+    "maxMemoryTextures": 64
+  },
+  "audio": {
+    "masterVolume": 1.0
+  }
+}

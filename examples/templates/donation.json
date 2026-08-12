@@ -1,0 +1,26 @@
+{
+  "id": "donation",
+  "durationMs": 6000,
+  "elements": [
+    {
+      "id": "banner",
+      "type": "image",
+      "source": { "kind": "asset", "path": "alerts/donation.png" },
+      "layout": {
+        "anchor": "TOP_CENTER",
+        "x": 0,
+        "y": 24,
+        "width": 0.4,
+        "height": 0.14,
+        "sizeMode": "PERCENT"
+      },
+      "zIndex": 5
+    },
+    {
+      "id": "sound",
+      "type": "audio",
+      "source": { "kind": "asset", "path": "alerts/donation.ogg" },
+      "volume": 0.9
+    }
+  ]
+}

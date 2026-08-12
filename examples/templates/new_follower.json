@@ -1,0 +1,39 @@
+{
+  "id": "new_follower",
+  "durationMs": 5000,
+  "elements": [
+    {
+      "id": "backdrop",
+      "type": "solid",
+      "color": -2013265920,
+      "layout": {
+        "anchor": "TOP_RIGHT",
+        "x": -20,
+        "y": 20,
+        "width": 320,
+        "height": 96
+      },
+      "zIndex": 0,
+      "opacity": 0.85
+    },
+    {
+      "id": "avatar",
+      "type": "image",
+      "source": { "kind": "variable", "name": "avatarUrl" },
+      "layout": {
+        "anchor": "TOP_RIGHT",
+        "x": -240,
+        "y": 32,
+        "width": 72,
+        "height": 72
+      },
+      "zIndex": 10
+    },
+    {
+      "id": "sound",
+      "type": "audio",
+      "source": { "kind": "asset", "path": "alerts/follower.ogg" },
+      "volume": 0.8
+    }
+  ]
+}

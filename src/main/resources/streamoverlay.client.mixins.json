@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.streamoverlay.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SoundEngineAccessor",
+    "SoundManagerAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
