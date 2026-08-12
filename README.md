@@ -1,88 +1,141 @@
-# Minecraft Stream Overlay Mod — LLM Documentation Pack
+# StreamOverlay
 
-This directory holds both the implementation brief and the mod itself: a lightweight Minecraft Java client mod for live-stream overlays.
+A lightweight, **client-side Fabric mod for Minecraft Java 26.2** that turns the
+game into a live-streaming alert overlay. It exposes a small **local REST API**
+and renders **profile pictures, static/animated images, short video clips, and
+sounds** as configurable HUD elements — **without Chromium, WebView, HTML, CSS,
+or JavaScript**.
 
-## Project in one sentence
+## Goals
 
-Build a **client-side Fabric mod for Minecraft Java 26.2** that exposes a small **local REST API** and can show **profile pictures, static/animated images, short video clips, and sounds** as configurable HUD overlays — **without Chromium, WebView, HTML, CSS, or JavaScript**.
+- Low idle CPU usage, bounded GPU uploads, and predictable cleanup after media ends.
+- Fast alert startup and a safe, local-only remote-control surface.
+- All rendering goes through Minecraft/Blaze3D abstractions (no raw OpenGL).
+  Minecraft 26.2 ships an optional Vulkan backend, so this is a hard requirement.
+- No browser runtime, ever. This is not an in-game web browser.
 
-## Primary design goal
+## Requirements
 
-Optimize for a live-streaming workload:
+- JDK 25 or newer (targets Java 25 bytecode, the baseline for Minecraft 26.x).
+- Fabric Loader 0.19.3+ for Minecraft 26.2.
+- Fabric API.
 
-- low idle CPU usage;
-- bounded GPU uploads;
-- low memory retention;
-- fast alert startup;
-- predictable cleanup after media ends;
-- safe remote-control surface;
-- no browser runtime.
+## Build
 
-## Start here
-
-A coding LLM should read these files in this order:
-
-0. `BUILDING.md` (how to build and run what is already here)
-1. `AGENTS.md`
-2. `LLM_INSTRUCTIONS.md`
-3. `PRODUCT_REQUIREMENTS.md`
-4. `ARCHITECTURE.md`
-5. `TECH_STACK.md`
-6. `REST_API.md`
-7. `MEDIA_PIPELINE.md`
-8. `RENDERING.md`
-9. `CONFIGURATION.md`
-10. `SECURITY.md`
-11. `PERFORMANCE.md`
-12. `TESTING.md`
-13. `IMPLEMENTATION_PLAN.md`
-14. `TASKS.md`
-15. `ACCEPTANCE_CRITERIA.md`
-16. `DECISIONS.md`
-17. `SOURCES.md`
-
-## Current verified baseline
-
-Verified on **2026-08-12**:
-
-- Minecraft Java target: `26.2`
-- Fabric Loader: `0.19.3`
-- Fabric Loom: `1.17-SNAPSHOT`
-- Fabric API: `0.154.2+26.2`
-- Java/JDK: `25`
-- Gradle baseline from Fabric's 26.2 announcement: `9.5.1` at publication time
-- Minecraft 26.2 requires mods to use Minecraft/Blaze3D rendering abstractions rather than raw OpenGL if they want compatibility with the optional Vulkan backend.
-
-WATERMeDIA v3 is a **candidate multimedia backend**, not an architectural requirement. Version `3.0.0.23` is available for 26.1.2–26.2, and its current repository documents FFmpeg-based multimedia plus OpenGL/Vulkan engines. Its current license is PolyForm Strict and explicitly restricts commercial usage without separate permission. Therefore the project **must use a backend abstraction and must not hard-wire business logic to WATERMeDIA**.
-
-See `SOURCES.md` for verification links.
-
-## Implementation status
-
-The mod is implemented in this repository. See `BUILDING.md` to build, install and smoke-test it.
-
-```text
-build.gradle, settings.gradle, gradle.properties   Fabric 26.2 build
-src/main/java/dev/streamoverlay/                   the mod
-src/test/java/dev/streamoverlay/                   83 unit tests
-examples/                                          starter config, templates, asset notes
+```bash
+./gradlew build        # builds build/libs/streamoverlay-0.1.0.jar and runs the tests
+./gradlew test         # unit tests only
+./gradlew runClient    # development client with the mod loaded
 ```
 
-Working today: the REST API (`/health`, `/status`, `/alerts`, `/alerts/play`,
-`/alerts/{id}`, `/alerts/{id}/cancel`, `/debug/test-alert`), bearer auth, bounded
-command hand-off to the client thread, anchored/z-ordered HUD rendering with opacity, solid debug
-overlays, local and remote images with a bounded downloader and disk cache, Ogg alert sounds,
-JSON templates with typed variables, event deduplication, alert queue policy, and the URL/SSRF
-and asset-path policies.
+### Minecraft 26.2 toolchain note
 
-Not implemented: video playback. `MediaBackend` and `VideoElement` exist and are exercised by the
-lifecycle tests, but no backend reports `supportsVideo()`. `media/watermedia/WaterMediaBackend.java`
-holds the seam and records why (see `DECISIONS.md`).
+Minecraft 26.1+ ships **unobfuscated** with parameter names, and Mojang no
+longer publishes `client_mappings`. Fabric dropped Yarn from that version. This
+project therefore uses the `net.fabricmc.fabric-loom` plugin id with **no**
+`mappings` dependency and plain `implementation` instead of `modImplementation`.
+Using the old `fabric-loom` id fails with
+`Failed to find official mojang mappings for 26.2`.
 
-A note on the build itself: Minecraft 26.1+ ships unobfuscated and Mojang publishes no mappings
-for it, so this project uses the `net.fabricmc.fabric-loom` plugin id with **no** `mappings`
-dependency. `BUILDING.md` has the details.
+## Install
 
-## Non-goal
+1. Install Fabric Loader 0.19.3+ for Minecraft 26.2.
+2. Drop `streamoverlay-0.1.0.jar` and Fabric API into `.minecraft/mods/`.
+3. Start the game once. The mod creates:
 
-This is **not** an in-game web browser and must not become one. Do not add Chromium/MCEF unless the product requirements are explicitly changed.
+   ```text
+   .minecraft/config/streamoverlay/
+     config.json     defaults; see examples/config.json
+     token.txt       generated bearer token, owner-readable only
+     templates/      your alert templates
+     assets/         your images and .ogg sounds
+     cache/images/   downloaded avatars
+   ```
+
+4. Copy `examples/templates/` into `templates/` to get started.
+
+## Configuration
+
+All settings live in `config.json`. Highlights (see `examples/config.json` for
+the full schema):
+
+- `api.bind` / `api.port` — defaults to `127.0.0.1:8765` (local-only).
+- `api.authRequired` — bearer-token auth; a token is generated into `token.txt`.
+- `alerts` — queue limits, default/max duration, deduplication window, per-alert
+  element cap.
+- `media` — remote HTTPS/HTTP policy, SSRF guards (`allowPrivateNetworks`,
+  `allowedHosts`), and strict size/dimension caps for downloads and video.
+- `cache` — disk/memory limits for cached profile images.
+
+## REST API
+
+The server binds to `127.0.0.1` by default. Authenticated endpoints require
+`Authorization: Bearer <token>`. The token is never logged and never accepted in
+a query parameter.
+
+| Method | Path                    | Auth | Description                                  |
+| ------ | ----------------------- | ---- | -------------------------------------------- |
+| GET    | `/v1/health`            | no   | Liveness probe.                              |
+| GET    | `/v1/status`            | yes  | Active alerts, queue depth, backend caps.    |
+| POST   | `/v1/alerts/play`       | yes  | Submit an alert (spec or named template).    |
+| GET    | `/v1/alerts`            | yes  | List active and queued alerts.               |
+| GET    | `/v1/alerts/{id}`       | yes  | Status of a specific alert.                  |
+| POST   | `/v1/alerts/{id}/cancel`| yes  | Cancel a specific alert.                     |
+| POST   | `/v1/debug/test-alert`  | yes  | Draws a magenta rectangle for 3s (no I/O).   |
+
+Request threads never touch Minecraft rendering state; commands are marshalled
+onto the client/render thread before any GPU or game mutation.
+
+### Quick check
+
+```bash
+export STREAM_OVERLAY_TOKEN=$(cat ~/.minecraft/config/streamoverlay/token.txt)
+
+curl http://127.0.0.1:8765/v1/health
+
+curl -X POST -H "Authorization: Bearer $STREAM_OVERLAY_TOKEN" \
+  http://127.0.0.1:8765/v1/debug/test-alert
+```
+
+`debug/test-alert` touches no files, no network, and no media backend. If the
+rectangle appears, the API-to-HUD path is healthy and any further problem is in
+media loading.
+
+## Architecture
+
+- `api/` — REST server, JSON codec, status reporting.
+- `command/` — bounded queue that hands validated commands to the client thread.
+- `alert/` — alert lifecycle (`NEW → LOADING → READY → PLAYING → FINISHED/FAILED →
+  DISPOSED`), spec parser, templates, deduplication, and queue policy.
+- `overlay/` — anchored, z-ordered HUD layout with opacity (images, video, solid
+  color).
+- `audio/` — Ogg alert sounds through Minecraft's audio system.
+- `media/` — `MediaBackend` abstraction; `MinecraftMediaBackend` (image/audio)
+  and a `WaterMediaBackend` seam for video. Business logic never hard-wires to a
+  specific backend.
+- `cache/` — bounded remote-asset downloader with disk and memory limits.
+- `config/` — controlled directory layout and validated configuration.
+
+## Multimedia backend note
+
+WATERMeDIA v3 is a **candidate** video backend, not an architectural
+requirement. Its current license restricts commercial use without separate
+permission, so the project uses a backend abstraction and must not hard-wire
+business logic to it. Video playback is stubbed (no backend currently reports
+`supportsVideo()`); image and audio are fully working through Minecraft-native
+paths.
+
+## Security model
+
+- All URLs and REST payloads are treated as untrusted input.
+- SSRF protection: private/loopback networks are blocked by default; remote HTTP
+  is disabled by default (HTTPS only).
+- Filesystem access to assets/templates/cache resolves through a normalized,
+  symlink-safe root so paths cannot escape the config directory.
+- No arbitrary code execution, shell commands, or unrestricted `file://` access.
+
+## License
+
+Client-side mod for personal streaming use. Before shipping or monetizing a build
+that uses WATERMeDIA, verify its current license and obtain any required
+permission.
