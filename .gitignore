@@ -1,0 +1,21 @@
+# Build / Gradle
+.gradle/
+build/
+out/
+
+# Logs
+logs/
+
+# Local config & secrets
+config/
+*.local
+token.txt
+
+# OS / editor
+.DS_Store
+*.iml
+.idea/
+.vscode/
+
+# Compiled class files (source is tracked, not binaries)
+*.class
