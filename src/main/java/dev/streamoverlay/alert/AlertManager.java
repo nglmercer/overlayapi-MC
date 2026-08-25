@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -19,9 +20,10 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Playback policy and ownership for alerts.
  *
- * <p>Confined to the client thread: every public method here is called either from
- * {@link dev.streamoverlay.command.ClientCommand#execute} or from the client tick. That is what
- * lets the alert state live in plain collections with no locking.
+ * <p>Playback collections are confined to the client thread: playback methods are called either
+ * from {@link dev.streamoverlay.command.ClientCommand#execute} or from the client tick. The
+ * immutable status map is concurrent because HTTP handlers publish the pending ID and read it
+ * without entering the client state.
  *
  * <p>Policy: up to {@code maxActive} alerts play at once, further alerts wait in a bounded queue,
  * and once the queue is full new alerts are rejected rather than dropping older ones — a
@@ -74,12 +76,14 @@ public final class AlertManager {
         if (!deduplicator.tryAccept(instance.eventId(), nowMs)) {
             StreamOverlay.LOGGER.info("Ignoring duplicate eventId {}", instance.eventId());
             instance.dispose();
+            publishFailure(instance.alertId(), instance.eventId(), "duplicate eventId");
             return new Submission(SubmitResult.DUPLICATE_EVENT, instance.alertId());
         }
         if (queued.size() >= config.maxQueued()) {
             StreamOverlay.LOGGER.warn("Alert queue is full ({}); rejecting alert {}",
                     config.maxQueued(), instance.alertId());
             instance.dispose();
+            publishFailure(instance.alertId(), instance.eventId(), "alert queue is full");
             return new Submission(SubmitResult.QUEUE_FULL, instance.alertId());
         }
         queued.addLast(instance);
@@ -99,8 +103,10 @@ public final class AlertManager {
         while (iterator.hasNext()) {
             AlertInstance instance = iterator.next();
             AlertState before = instance.state();
+            String errorBefore = instance.failureReason();
             instance.tick(nowNanos);
-            if (instance.state() != before) {
+            if (instance.state() != before
+                    || !Objects.equals(errorBefore, instance.failureReason())) {
                 publish(instance);
             }
             if (instance.state().isTerminal()) {
@@ -136,10 +142,44 @@ public final class AlertManager {
 
     private void publish(AlertInstance instance) {
         statuses.put(instance.alertId(), AlertStatus.of(instance));
+        trimStatuses();
+    }
+
+    /**
+     * Publishes the ID as queued before its command is drained. This closes the race where a fast
+     * HTTP client polls immediately after receiving 202, while preserving any later client-thread
+     * status that may already have been published.
+     */
+    public void registerPending(String alertId, String eventId) {
+        statuses.computeIfAbsent(alertId,
+                ignored -> new AlertStatus(alertId, eventId, AlertState.QUEUED, null, null));
+        trimStatuses();
+    }
+
+    /** Publishes a build or command failure for an ID that was accepted by the HTTP layer. */
+    public void fail(String alertId, String eventId, String error) {
+        publishFailure(alertId, eventId, error);
+    }
+
+    private void publishFailure(String alertId, String eventId, String error) {
+        statuses.put(alertId, new AlertStatus(alertId, eventId, AlertState.FAILED, null,
+                safeError(error)));
+        trimStatuses();
+    }
+
+    private void trimStatuses() {
         // Keep the status map from growing without bound over a long stream.
         if (statuses.size() > MAX_PUBLISHED_STATUSES) {
             statuses.entrySet().removeIf(entry -> entry.getValue().state().isTerminal());
         }
+    }
+
+    private static String safeError(String error) {
+        if (error == null || error.isBlank()) {
+            return "alert failed";
+        }
+        String singleLine = error.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return singleLine.length() <= 512 ? singleLine : singleLine.substring(0, 512);
     }
 
     private void publishCounts() {

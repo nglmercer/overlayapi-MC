@@ -17,23 +17,18 @@
       "opacity": 0.85
     },
     {
-      "id": "avatar",
-      "type": "image",
-      "source": { "kind": "variable", "name": "avatarUrl" },
+      "id": "accent",
+      "type": "solid",
+      "color": -65536,
       "layout": {
         "anchor": "TOP_RIGHT",
-        "x": -240,
-        "y": 32,
-        "width": 72,
-        "height": 72
+        "x": -28,
+        "y": 28,
+        "width": 6,
+        "height": 80
       },
-      "zIndex": 10
-    },
-    {
-      "id": "sound",
-      "type": "audio",
-      "source": { "kind": "asset", "path": "alerts/follower.ogg" },
-      "volume": 0.8
+      "zIndex": 10,
+      "opacity": 0.95
     }
   ]
 }

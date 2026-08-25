@@ -2,9 +2,10 @@
 
 A lightweight, **client-side Fabric mod for Minecraft Java 26.2** that turns the
 game into a live-streaming alert overlay. It exposes a small **local REST API**
-and renders **profile pictures, static/animated images, short video clips, and
-sounds** as configurable HUD elements — **without Chromium, WebView, HTML, CSS,
-or JavaScript**.
+and renders **profile pictures, static images, bounded animated GIFs, and sounds**
+as configurable HUD elements — **without Chromium, WebView, HTML, CSS, or
+JavaScript**. Video remains an optional backend capability and is disabled in the
+default build.
 
 ## Goals
 
@@ -52,7 +53,8 @@ Using the old `fabric-loom` id fails with
      cache/images/   downloaded avatars
    ```
 
-4. Copy `examples/templates/` into `templates/` to get started.
+4. Copy `examples/templates/` into `templates/` to get started. The shipped templates are
+   solid-color smoke tests and need no missing image or sound files.
 
 ## Configuration
 
@@ -64,8 +66,12 @@ the full schema):
 - `alerts` — queue limits, default/max duration, deduplication window, per-alert
   element cap.
 - `media` — remote HTTPS/HTTP policy, SSRF guards (`allowPrivateNetworks`,
-  `allowedHosts`), and strict size/dimension caps for downloads and video.
+  `allowedHosts`), and independent image/video size and dimension caps.
 - `cache` — disk/memory limits for cached profile images.
+
+Remote HTTP and private/loopback destinations stay disabled by default. For a local development
+server, explicitly opt in with `allowRemoteHttp` and `allowPrivateNetworks`; prefer local assets
+for normal operation.
 
 ## REST API
 
@@ -78,10 +84,11 @@ a query parameter.
 | GET    | `/v1/health`            | no   | Liveness probe.                              |
 | GET    | `/v1/status`            | yes  | Active alerts, queue depth, backend caps.    |
 | POST   | `/v1/alerts/play`       | yes  | Submit an alert (spec or named template).    |
-| GET    | `/v1/alerts`            | yes  | List active and queued alerts.               |
+| POST   | `/v1/alerts`            | yes  | Submit a direct alert specification.         |
 | GET    | `/v1/alerts/{id}`       | yes  | Status of a specific alert.                  |
 | POST   | `/v1/alerts/{id}/cancel`| yes  | Cancel a specific alert.                     |
 | POST   | `/v1/debug/test-alert`  | yes  | Draws a magenta rectangle for 3s (no I/O).   |
+| POST   | `/v1/debug/test-image`  | yes  | Draws a Minecraft-native 64x64 test texture. |
 
 Request threads never touch Minecraft rendering state; commands are marshalled
 onto the client/render thread before any GPU or game mutation.
@@ -95,11 +102,15 @@ curl http://127.0.0.1:8765/v1/health
 
 curl -X POST -H "Authorization: Bearer $STREAM_OVERLAY_TOKEN" \
   http://127.0.0.1:8765/v1/debug/test-alert
+
+curl -X POST -H "Authorization: Bearer $STREAM_OVERLAY_TOKEN" \
+  http://127.0.0.1:8765/v1/debug/test-image
 ```
 
-`debug/test-alert` touches no files, no network, and no media backend. If the
-rectangle appears, the API-to-HUD path is healthy and any further problem is in
-media loading.
+`debug/test-alert` touches no files, no network, and no media backend. If the rectangle appears,
+the API-to-HUD path is healthy. `debug/test-image` then checks Minecraft texture registration,
+upload, and textured blit without using a file or URL. Both endpoints return an alert ID; poll
+`GET /v1/alerts/{id}` for `QUEUED`, `PLAYING`, `FINISHED`, or a bounded `FAILED` error.
 
 ## Architecture
 
@@ -107,10 +118,10 @@ media loading.
 - `command/` — bounded queue that hands validated commands to the client thread.
 - `alert/` — alert lifecycle (`NEW → LOADING → READY → PLAYING → FINISHED/FAILED →
   DISPOSED`), spec parser, templates, deduplication, and queue policy.
-- `overlay/` — anchored, z-ordered HUD layout with opacity (images, video, solid
+- `overlay/` — anchored, z-ordered HUD layout with opacity (images, optional video, solid
   color).
 - `audio/` — Ogg alert sounds through Minecraft's audio system.
-- `media/` — `MediaBackend` abstraction; `MinecraftMediaBackend` (image/audio)
+- `media/` — `MediaBackend` abstraction; `MinecraftMediaBackend` (image/audio/GIF)
   and a `WaterMediaBackend` seam for video. Business logic never hard-wires to a
   specific backend.
 - `cache/` — bounded remote-asset downloader with disk and memory limits.
@@ -121,9 +132,9 @@ media loading.
 WATERMeDIA v3 is a **candidate** video backend, not an architectural
 requirement. Its current license restricts commercial use without separate
 permission, so the project uses a backend abstraction and must not hard-wire
-business logic to it. Video playback is stubbed (no backend currently reports
-`supportsVideo()`); image and audio are fully working through Minecraft-native
-paths.
+business logic to it. Video playback is intentionally disabled until a reviewed
+backend reports `supportsVideo()`. Static images, animated GIFs, and audio are
+available through the default Minecraft-native paths.
 
 ## Security model
 

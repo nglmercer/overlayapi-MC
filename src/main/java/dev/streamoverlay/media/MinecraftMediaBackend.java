@@ -23,11 +23,11 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * The default backend: Minecraft's own image decoder and sound engine, no video.
+ * The default backend: Minecraft's own image/GIF decoder and sound engine, no video.
  *
  * <p>This is the zero-dependency baseline described in {@code MEDIA_PIPELINE.md}. It covers
- * profile pictures, static overlays and alert sounds without adding a multimedia library or any
- * native code beyond what the game already ships. Video requires a backend that reports
+ * profile pictures, static/animated overlays and alert sounds without adding a multimedia library
+ * or any native code beyond what the game already ships. Video requires a backend that reports
  * {@link BackendCapabilities#supportsVideo()}.
  */
 public final class MinecraftMediaBackend implements MediaBackend {
@@ -46,7 +46,7 @@ public final class MinecraftMediaBackend implements MediaBackend {
 
     @Override
     public BackendCapabilities capabilities() {
-        return BackendCapabilities.imagesAndSoundOnly("minecraft");
+        return BackendCapabilities.imagesAndSoundWithAnimatedImages("minecraft");
     }
 
     @Override

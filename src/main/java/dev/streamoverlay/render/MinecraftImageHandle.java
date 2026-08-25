@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
  */
 public final class MinecraftImageHandle implements ImageHandle {
     private final Identifier identifier;
+    private final DynamicTexture texture;
     private final int width;
     private final int height;
 
@@ -21,6 +22,7 @@ public final class MinecraftImageHandle implements ImageHandle {
 
     public MinecraftImageHandle(Identifier identifier, DynamicTexture texture, int width, int height) {
         this.identifier = identifier;
+        this.texture = texture;
         this.width = width;
         this.height = height;
         Minecraft.getInstance().getTextureManager().register(identifier, texture);
@@ -61,6 +63,13 @@ public final class MinecraftImageHandle implements ImageHandle {
             Minecraft.getInstance().getTextureManager().release(identifier);
         } catch (RuntimeException e) {
             StreamOverlay.LOGGER.warn("Failed to release texture {}", identifier, e);
+            // Keep the lifecycle deterministic even if a client shutdown races the manager.
+            try {
+                texture.close();
+            } catch (RuntimeException closeError) {
+                StreamOverlay.LOGGER.warn("Failed to close texture {} after unregister failure",
+                        identifier, closeError);
+            }
         }
     }
 }

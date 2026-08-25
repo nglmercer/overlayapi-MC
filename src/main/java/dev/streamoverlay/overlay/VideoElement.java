@@ -31,24 +31,29 @@ public final class VideoElement extends AbstractOverlayElement {
             return;
         }
 
-        video.tick(nowNanos);
+        try {
+            video.tick(nowNanos);
 
-        if (video.isFailed()) {
-            transition(OverlayState.FAILED);
-            return;
-        }
-        if (state() == OverlayState.LOADING && video.currentFrame() != null) {
-            transition(OverlayState.READY);
-        }
-        if (state() == OverlayState.READY) {
-            if (!started) {
-                video.play();
-                started = true;
+            if (video.isFailed()) {
+                fail("video backend reported a decode failure");
+                return;
             }
-            transition(OverlayState.PLAYING);
-        }
-        if (state() == OverlayState.PLAYING && video.isFinished()) {
-            transition(OverlayState.FINISHED);
+            if (state() == OverlayState.LOADING && video.currentFrame() != null) {
+                transition(OverlayState.READY);
+            }
+            if (state() == OverlayState.READY) {
+                if (!started) {
+                    video.play();
+                    started = true;
+                }
+                transition(OverlayState.PLAYING);
+            }
+            if (state() == OverlayState.PLAYING && video.isFinished()) {
+                transition(OverlayState.FINISHED);
+            }
+        } catch (RuntimeException e) {
+            fail(rootMessage(e));
+            video.stop();
         }
     }
 
@@ -73,5 +78,13 @@ public final class VideoElement extends AbstractOverlayElement {
         // Tears the decoder down immediately; nothing is kept alive for reuse by default.
         video.stop();
         video.close();
+    }
+
+    private static String rootMessage(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
 }

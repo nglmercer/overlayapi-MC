@@ -13,6 +13,8 @@ import java.util.List;
  * <p>Owned exclusively by the client thread once started. The alert ends when its duration
  * expires or when every element has reached a terminal state, whichever happens first — a clip
  * that finishes early should not hold the screen, and a stuck decoder must not hold it forever.
+ * An alert whose every child failed is reported as {@link AlertState#FAILED}; a partially degraded
+ * alert can still finish normally and carries the child error in its status snapshot.
  */
 public final class AlertInstance {
     private final String alertId;
@@ -58,6 +60,16 @@ public final class AlertInstance {
         return elements;
     }
 
+    /** Returns the first child failure, if any, for status diagnostics. */
+    public String failureReason() {
+        for (OverlayElement element : elements) {
+            if (element.failureReason() != null) {
+                return element.failureReason();
+            }
+        }
+        return null;
+    }
+
     public void start(long nowNanos) {
         if (state != AlertState.QUEUED) {
             return;
@@ -84,7 +96,7 @@ public final class AlertInstance {
 
         boolean expired = nowNanos - startNanos >= durationMs * 1_000_000L;
         if (expired || allElementsTerminal()) {
-            state = AlertState.FINISHED;
+            state = allElementsFailed() ? AlertState.FAILED : AlertState.FINISHED;
         }
     }
 

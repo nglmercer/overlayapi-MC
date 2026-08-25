@@ -40,11 +40,13 @@ class ImagePipelineTest {
     private static final class FakeDecoder implements ImageDecoder {
         final AtomicInteger decodes = new AtomicInteger();
         volatile byte[] lastBytes;
+        volatile ImageLoadOptions lastOptions;
 
         @Override
         public ImageHandle decodeAndUpload(byte[] data, String debugName, ImageLoadOptions options) {
             decodes.incrementAndGet();
             lastBytes = data;
+            lastOptions = options;
             return new FakeImageHandle(debugName);
         }
     }
@@ -137,6 +139,10 @@ class ImagePipelineTest {
         assertTrue(future.isDone());
         assertEquals(1, fixture.decoder().decodes.get());
         assertEquals(96, future.get().width());
+        assertEquals(8192, fixture.decoder().lastOptions.maxWidth(),
+                "image loading must not reuse the 1920px video width cap");
+        assertEquals(8192, fixture.decoder().lastOptions.maxHeight(),
+                "image loading must not reuse the 1080px video height cap");
     }
 
     @Test

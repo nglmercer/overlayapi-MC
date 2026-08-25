@@ -84,6 +84,8 @@ public record ModConfig(
             List<String> allowedHosts,
             long maxDownloadBytes,
             long maxImagePixels,
+            int maxImageWidth,
+            int maxImageHeight,
             int maxVideoWidth,
             int maxVideoHeight,
             int maxConcurrentDownloads,
@@ -94,7 +96,22 @@ public record ModConfig(
     ) {
         static Media defaults() {
             return new Media(true, false, false, List.of(), 20_971_520L, 16_777_216L,
-                    1920, 1080, 4, 2, 5000, 15000, 3);
+                    8192, 8192, 1920, 1080, 4, 2, 5000, 15000, 3);
+        }
+
+        /**
+         * Compatibility constructor for integrations using the pre-image-dimension schema.
+         * Images use the native 8192x8192 cap until explicit image dimensions are configured.
+         */
+        public Media(boolean allowRemoteHttps, boolean allowRemoteHttp, boolean allowPrivateNetworks,
+                     List<String> allowedHosts, long maxDownloadBytes, long maxImagePixels,
+                     int maxVideoWidth, int maxVideoHeight, int maxConcurrentDownloads,
+                     int maxConcurrentVideos, int connectTimeoutMs, int readTimeoutMs,
+                     int maxRedirects) {
+            this(allowRemoteHttps, allowRemoteHttp, allowPrivateNetworks, allowedHosts,
+                    maxDownloadBytes, maxImagePixels, 8192, 8192, maxVideoWidth, maxVideoHeight,
+                    maxConcurrentDownloads, maxConcurrentVideos, connectTimeoutMs, readTimeoutMs,
+                    maxRedirects);
         }
 
         public Media validated() {
@@ -105,6 +122,8 @@ public record ModConfig(
                     allowedHosts == null ? List.of() : List.copyOf(allowedHosts),
                     clamp(maxDownloadBytes, 1024L, 512L * 1024 * 1024, 20_971_520L),
                     clamp(maxImagePixels, 1024L, 268_435_456L, 16_777_216L),
+                    clamp(maxImageWidth, 16, 16384, 8192),
+                    clamp(maxImageHeight, 16, 16384, 8192),
                     clamp(maxVideoWidth, 16, 7680, 1920),
                     clamp(maxVideoHeight, 16, 4320, 1080),
                     clamp(maxConcurrentDownloads, 1, 32, 4),

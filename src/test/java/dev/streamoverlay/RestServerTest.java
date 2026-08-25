@@ -165,6 +165,9 @@ class RestServerTest {
         assertTrue(body.get("alertId").getAsString().startsWith("alert_"));
 
         assertEquals(1, queue.size(), "the handler must enqueue rather than execute");
+
+        String alertId = body.get("alertId").getAsString();
+        assertEquals("QUEUED", alerts.status(alertId).orElseThrow().state().name());
     }
 
     @Test
@@ -218,6 +221,28 @@ class RestServerTest {
 
         assertEquals(202, response.statusCode());
         assertEquals(1, queue.size());
+    }
+
+    @Test
+    void theDebugImageNeedsNoAssetsAndIsQueuedForTheClientThread() throws Exception {
+        HttpResponse<String> response = post("/v1/debug/test-image", token, "");
+
+        assertEquals(202, response.statusCode());
+        String alertId = body(response).get("alertId").getAsString();
+        assertEquals(1, queue.size());
+        assertEquals("QUEUED", alerts.status(alertId).orElseThrow().state().name());
+    }
+
+    @Test
+    void alertStatusReturnsTheBoundedFailureReason() throws Exception {
+        alerts.fail("alert_42", "evt_42", "missing sound\nfrom test");
+
+        HttpResponse<String> response = get("/v1/alerts/alert_42", token);
+
+        assertEquals(200, response.statusCode());
+        JsonObject status = body(response);
+        assertEquals("FAILED", status.get("state").getAsString());
+        assertEquals("missing sound from test", status.get("error").getAsString());
     }
 
     @Test

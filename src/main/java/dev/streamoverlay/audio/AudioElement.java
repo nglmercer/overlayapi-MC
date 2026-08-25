@@ -25,18 +25,23 @@ public final class AudioElement extends AbstractOverlayElement {
 
     @Override
     public void tick(long nowNanos) {
-        if (state() == OverlayState.NEW) {
-            transition(OverlayState.LOADING);
-            transition(OverlayState.READY);
-        }
-        if (state() == OverlayState.READY && !started) {
-            audio.setVolume(volume);
-            audio.play();
-            started = true;
-            transition(OverlayState.PLAYING);
-        }
-        if (state() == OverlayState.PLAYING && audio.isFinished()) {
-            transition(OverlayState.FINISHED);
+        try {
+            if (state() == OverlayState.NEW) {
+                transition(OverlayState.LOADING);
+                transition(OverlayState.READY);
+            }
+            if (state() == OverlayState.READY && !started) {
+                audio.setVolume(volume);
+                audio.play();
+                started = true;
+                transition(OverlayState.PLAYING);
+            }
+            if (state() == OverlayState.PLAYING && audio.isFinished()) {
+                transition(OverlayState.FINISHED);
+            }
+        } catch (RuntimeException e) {
+            fail(rootMessage(e));
+            audio.stop();
         }
     }
 
@@ -55,5 +60,13 @@ public final class AudioElement extends AbstractOverlayElement {
     protected void onClose() {
         audio.stop();
         audio.close();
+    }
+
+    private static String rootMessage(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
 }

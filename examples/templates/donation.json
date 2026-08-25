@@ -4,23 +4,30 @@
   "elements": [
     {
       "id": "banner",
-      "type": "image",
-      "source": { "kind": "asset", "path": "alerts/donation.png" },
+      "type": "solid",
+      "color": -16711936,
       "layout": {
         "anchor": "TOP_CENTER",
         "x": 0,
         "y": 24,
-        "width": 0.4,
-        "height": 0.14,
-        "sizeMode": "PERCENT"
+        "width": 420,
+        "height": 96
       },
-      "zIndex": 5
+      "zIndex": 5,
+      "opacity": 0.9
     },
     {
-      "id": "sound",
-      "type": "audio",
-      "source": { "kind": "asset", "path": "alerts/donation.ogg" },
-      "volume": 0.9
+      "id": "highlight",
+      "type": "solid",
+      "color": -256,
+      "layout": {
+        "anchor": "TOP_CENTER",
+        "x": 0,
+        "y": 24,
+        "width": 10,
+        "height": 96
+      },
+      "zIndex": 6
     }
   ]
 }

@@ -22,8 +22,12 @@ public record PlayAlertCommand(String alertId, AlertRequest request) implements 
         try {
             elements = context.elements().build(request.elements(), request.variables());
         } catch (ElementFactory.BuildException e) {
-            // Already-safe message; the caller sees the failure via GET /v1/alerts/{id}.
             StreamOverlay.LOGGER.warn("Alert {} could not be built: {}", alertId, e.getMessage());
+            context.alerts().fail(alertId, request.eventId(), e.getMessage());
+            return;
+        } catch (RuntimeException e) {
+            StreamOverlay.LOGGER.error("Alert {} failed while being built", alertId, e);
+            context.alerts().fail(alertId, request.eventId(), "alert could not be built");
             return;
         }
 

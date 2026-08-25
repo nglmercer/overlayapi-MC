@@ -13,6 +13,11 @@ import dev.streamoverlay.config.ModConfig;
 public record ClientCommandContext(
         AlertManager alerts,
         ElementFactory elements,
-        ModConfig config
+        ModConfig config,
+        DebugImageFactory debugImages
 ) {
+    /** Keeps non-rendering unit tests and integrations source-compatible. */
+    public ClientCommandContext(AlertManager alerts, ElementFactory elements, ModConfig config) {
+        this(alerts, elements, config, null);
+    }
 }

@@ -14,6 +14,7 @@ import dev.streamoverlay.alert.ElementSpec;
 import dev.streamoverlay.alert.ElementType;
 import dev.streamoverlay.command.CancelAlertCommand;
 import dev.streamoverlay.command.ClientCommandQueue;
+import dev.streamoverlay.command.DebugImageCommand;
 import dev.streamoverlay.command.PlayAlertCommand;
 import dev.streamoverlay.config.ModConfig;
 import dev.streamoverlay.overlay.Anchor;
@@ -164,6 +165,10 @@ public final class RestServer implements StatusProvider {
                 requireMethod(exchange, "POST");
                 handleTestAlert(exchange, requestId);
             }
+            case "/debug/test-image" -> {
+                requireMethod(exchange, "POST");
+                handleTestImage(exchange, requestId);
+            }
             default -> routeAlertById(exchange, route);
         }
     }
@@ -200,6 +205,7 @@ public final class RestServer implements StatusProvider {
         body.addProperty("eventId", alert.eventId());
         body.addProperty("state", alert.state().name());
         body.addProperty("startedAt", alert.startedAt() == null ? null : alert.startedAt().toString());
+        body.addProperty("error", alert.error());
         JsonCodec.writeJson(exchange, 200, body);
     }
 
@@ -246,9 +252,26 @@ public final class RestServer implements StatusProvider {
             StreamOverlay.LOGGER.warn("Command queue saturated; rejecting request {}", requestId);
             throw new ApiException(ApiError.unavailable("The overlay is busy; retry shortly"));
         }
+        alerts.registerPending(alertId, eventId);
         JsonObject body = new JsonObject();
         body.addProperty("accepted", true);
         body.addProperty("eventId", eventId);
+        body.addProperty("alertId", alertId);
+        JsonCodec.writeJson(exchange, 202, body);
+    }
+
+    /** Enqueues a Minecraft-native texture diagnostic; all GPU work happens in its command. */
+    private void handleTestImage(HttpExchange exchange, String requestId)
+            throws IOException, ApiException {
+        String alertId = AlertManager.nextAlertId();
+        if (!commands.offer(new DebugImageCommand(alertId, 3000L))) {
+            StreamOverlay.LOGGER.warn("Command queue saturated; rejecting request {}", requestId);
+            throw new ApiException(ApiError.unavailable("The overlay is busy; retry shortly"));
+        }
+        alerts.registerPending(alertId, null);
+        JsonObject body = new JsonObject();
+        body.addProperty("accepted", true);
+        body.addProperty("eventId", (String) null);
         body.addProperty("alertId", alertId);
         JsonCodec.writeJson(exchange, 202, body);
     }

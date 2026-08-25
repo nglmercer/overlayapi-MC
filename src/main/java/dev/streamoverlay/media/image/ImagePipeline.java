@@ -67,8 +67,8 @@ public final class ImagePipeline {
     public CompletableFuture<ImageHandle> load(MediaSource source) {
         ImageLoadOptions options = new ImageLoadOptions(
                 mediaConfig.maxImagePixels(),
-                mediaConfig.maxVideoWidth(),
-                mediaConfig.maxVideoHeight());
+                mediaConfig.maxImageWidth(),
+                mediaConfig.maxImageHeight());
 
         return CompletableFuture
                 .supplyAsync(() -> fetchBytes(source), ioExecutor)

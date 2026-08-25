@@ -14,6 +14,16 @@ public interface OverlayElement extends AutoCloseable {
 
     OverlayState state();
 
+    /**
+     * A bounded, human-readable reason when this element entered {@link OverlayState#FAILED}.
+     *
+     * <p>Elements which do not expose a more specific reason return {@code null}. This is a
+     * diagnostic field only; callers must continue to use {@link #state()} for control flow.
+     */
+    default String failureReason() {
+        return null;
+    }
+
     int zIndex();
 
     /** Monotonic creation order, used as the stable tie-breaker for equal z-indices. */

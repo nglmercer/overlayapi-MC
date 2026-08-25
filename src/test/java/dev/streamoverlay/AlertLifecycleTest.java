@@ -3,6 +3,7 @@ package dev.streamoverlay;
 import dev.streamoverlay.alert.AlertInstance;
 import dev.streamoverlay.alert.AlertManager;
 import dev.streamoverlay.alert.AlertState;
+import dev.streamoverlay.alert.AlertStatus;
 import dev.streamoverlay.alert.EventDeduplicator;
 import dev.streamoverlay.config.ModConfig;
 import dev.streamoverlay.overlay.OverlayManager;
@@ -83,7 +84,7 @@ class AlertLifecycleTest {
         alert.start(0);
         alert.tick(ms(1));
 
-        assertEquals(AlertState.FINISHED, alert.state(), "a stuck alert must not hold the screen");
+        assertEquals(AlertState.FAILED, alert.state(), "an alert with no usable elements must fail");
         assertTrue(alert.allElementsFailed());
     }
 
@@ -201,6 +202,19 @@ class AlertLifecycleTest {
         manager.tick(ms(1));
         assertEquals(AlertState.PLAYING, manager.status("alert_1").orElseThrow().state());
         assertEquals(1, manager.publishedActiveCount());
+    }
+
+    @Test
+    void acceptedBuildFailuresRemainQueryableWithAnError() {
+        AlertManager manager = new AlertManager(new OverlayManager(), alertConfig(4, 8));
+
+        manager.registerPending("alert_1", "evt_1");
+        manager.fail("alert_1", "evt_1", "audio element failed\nmissing asset");
+
+        AlertStatus status = manager.status("alert_1").orElseThrow();
+        assertEquals(AlertState.FAILED, status.state());
+        assertEquals("audio element failed missing asset", status.error());
+        assertEquals(null, status.startedAt());
     }
 
     // --- deduplication ------------------------------------------------------------------------

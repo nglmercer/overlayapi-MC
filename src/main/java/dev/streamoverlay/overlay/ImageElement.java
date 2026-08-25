@@ -28,6 +28,14 @@ public final class ImageElement extends AbstractOverlayElement {
 
     @Override
     public void tick(long nowNanos) {
+        if (state() == OverlayState.PLAYING && image != null) {
+            try {
+                image.tick(nowNanos);
+            } catch (RuntimeException e) {
+                fail(rootMessage(e));
+            }
+            return;
+        }
         if (state() == OverlayState.NEW) {
             transition(OverlayState.LOADING);
         }
@@ -40,11 +48,12 @@ public final class ImageElement extends AbstractOverlayElement {
                 throw new IllegalStateException("image handle is not usable");
             }
             image = handle;
+            image.tick(nowNanos);
             transition(OverlayState.READY);
             transition(OverlayState.PLAYING);
         } catch (RuntimeException e) {
             StreamOverlay.LOGGER.warn("Image element {} failed to load: {}", id(), rootMessage(e));
-            transition(OverlayState.FAILED);
+            fail(rootMessage(e));
         }
     }
 

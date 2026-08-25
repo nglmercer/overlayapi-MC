@@ -65,7 +65,12 @@ public final class HudOverlayRenderer implements HudElement, dev.streamoverlay.r
 
     @Override
     public void drawImage(ImageHandle image, ScreenRect rect, float opacity) {
-        if (!(image instanceof MinecraftImageHandle handle) || !handle.isValid()) {
+        MinecraftImageHandle handle = switch (image) {
+            case MinecraftImageHandle staticImage -> staticImage;
+            case AnimatedMinecraftImageHandle animated -> animated.currentFrame();
+            default -> null;
+        };
+        if (handle == null || !handle.isValid()) {
             return;
         }
         int tint = tintFor(opacity);

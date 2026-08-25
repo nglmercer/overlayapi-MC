@@ -19,6 +19,7 @@ import dev.streamoverlay.media.MinecraftMediaBackend;
 import dev.streamoverlay.media.image.ImagePipeline;
 import dev.streamoverlay.overlay.OverlayManager;
 import dev.streamoverlay.render.HudOverlayRenderer;
+import dev.streamoverlay.render.MinecraftDebugImageFactory;
 import dev.streamoverlay.render.MinecraftImageDecoder;
 import dev.streamoverlay.security.AssetPathResolver;
 import dev.streamoverlay.security.TokenManager;
@@ -93,7 +94,8 @@ public final class StreamOverlayClient implements ClientModInitializer, StatusPr
         ElementFactory elementFactory = new ElementFactory(backend, imagePipeline, urlPolicy, config);
 
         commandQueue = new ClientCommandQueue(config.alerts().commandQueueCapacity());
-        commandContext = new ClientCommandContext(alertManager, elementFactory, config);
+        commandContext = new ClientCommandContext(alertManager, elementFactory, config,
+                new MinecraftDebugImageFactory());
 
         HudOverlayRenderer renderer = new HudOverlayRenderer(overlayManager);
         renderer.register();

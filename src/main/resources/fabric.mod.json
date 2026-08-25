@@ -3,7 +3,7 @@
   "id": "streamoverlay",
   "version": "${version}",
   "name": "Stream Overlay",
-  "description": "Local REST-controlled stream alert overlays for images, sound and video. No browser runtime.",
+  "description": "Local REST-controlled stream alert overlays for images, sound and optional video. No browser runtime.",
   "authors": [],
   "license": "MIT",
   "environment": "client",

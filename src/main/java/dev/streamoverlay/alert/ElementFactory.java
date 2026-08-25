@@ -3,14 +3,17 @@ package dev.streamoverlay.alert;
 import dev.streamoverlay.StreamOverlay;
 import dev.streamoverlay.audio.AudioElement;
 import dev.streamoverlay.media.AudioOptions;
+import dev.streamoverlay.media.AudioHandle;
 import dev.streamoverlay.media.MediaBackend;
 import dev.streamoverlay.media.MediaException;
 import dev.streamoverlay.media.MediaSource;
+import dev.streamoverlay.media.VideoHandle;
 import dev.streamoverlay.media.VideoOptions;
 import dev.streamoverlay.media.image.ImagePipeline;
 import dev.streamoverlay.config.ModConfig;
 import dev.streamoverlay.overlay.ImageElement;
 import dev.streamoverlay.overlay.OverlayElement;
+import dev.streamoverlay.overlay.FailedOverlayElement;
 import dev.streamoverlay.overlay.SolidColorElement;
 import dev.streamoverlay.overlay.VideoElement;
 import dev.streamoverlay.security.PolicyException;
@@ -42,7 +45,7 @@ public final class ElementFactory {
         this.config = config;
     }
 
-    /** Thrown when a spec cannot be realised; the whole alert is then rejected. */
+    /** Thrown when the factory itself cannot complete an alert build. */
     public static class BuildException extends Exception {
         public BuildException(String message) {
             super(message);
@@ -52,23 +55,24 @@ public final class ElementFactory {
     /**
      * Builds every element of an alert.
      *
-     * <p>If any element fails, the ones already built are disposed before the exception
-     * propagates — a half-built alert must not leak textures or decoders.
+     * <p>Expected media failures are represented by a terminal failed child. They do not discard
+     * siblings which are already valid, so a missing sound cannot hide a backdrop or avatar. A
+     * failure of the factory itself still propagates to the command layer and is published as a
+     * failed alert.
      */
     public List<OverlayElement> build(List<ElementSpec> specs, Map<String, String> variables)
             throws BuildException {
         List<OverlayElement> built = new ArrayList<>(specs.size());
-        try {
-            for (ElementSpec spec : specs) {
+        for (ElementSpec spec : specs) {
+            try {
                 built.add(buildOne(spec, variables));
+            } catch (BuildException | RuntimeException e) {
+                String reason = rootMessage(e);
+                StreamOverlay.LOGGER.warn("Element {} could not be built: {}", spec.id(), reason);
+                built.add(new FailedOverlayElement(spec.id(), spec.zIndex(), spec.opacity(), reason));
             }
-            return built;
-        } catch (BuildException | RuntimeException e) {
-            for (OverlayElement element : built) {
-                element.close();
-            }
-            throw e;
         }
+        return built;
     }
 
     private OverlayElement buildOne(ElementSpec spec, Map<String, String> variables)
@@ -94,10 +98,17 @@ public final class ElementFactory {
                 config.media().maxVideoWidth(),
                 config.media().maxVideoHeight(),
                 !backend.capabilities().supportsVideoAudio());
+        VideoHandle handle = null;
         try {
-            return new VideoElement(spec.id(), spec.zIndex(), spec.opacity(), spec.layout(),
-                    backend.createVideo(resolve(spec.source(), variables), options));
+            handle = backend.createVideo(resolve(spec.source(), variables), options);
+            if (handle == null) {
+                throw new MediaException("video backend returned no handle");
+            }
+            return new VideoElement(spec.id(), spec.zIndex(), spec.opacity(), spec.layout(), handle);
         } catch (MediaException e) {
+            if (handle != null) {
+                handle.close();
+            }
             throw new BuildException("video element '" + spec.id() + "': " + e.getMessage());
         }
     }
@@ -105,11 +116,17 @@ public final class ElementFactory {
     private OverlayElement buildAudio(ElementSpec spec, Map<String, String> variables)
             throws BuildException {
         AudioOptions options = new AudioOptions(spec.volume(), spec.loop());
+        AudioHandle handle = null;
         try {
-            return new AudioElement(spec.id(),
-                    backend.createAudio(resolve(spec.source(), variables), options),
-                    spec.volume() * config.audio().masterVolume());
+            handle = backend.createAudio(resolve(spec.source(), variables), options);
+            if (handle == null) {
+                throw new MediaException("audio backend returned no handle");
+            }
+            return new AudioElement(spec.id(), handle, spec.volume() * config.audio().masterVolume());
         } catch (MediaException e) {
+            if (handle != null) {
+                handle.close();
+            }
             throw new BuildException("audio element '" + spec.id() + "': " + e.getMessage());
         }
     }
@@ -146,5 +163,18 @@ public final class ElementFactory {
             StreamOverlay.LOGGER.info("Rejected remote media URL: {}", e.getMessage());
             throw new BuildException("remote media rejected: " + e.getMessage());
         }
+    }
+
+    private static String rootMessage(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage();
+        if (message == null || message.isBlank()) {
+            message = cause.getClass().getSimpleName();
+        }
+        message = message.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return message.length() <= 512 ? message : message.substring(0, 512);
     }
 }

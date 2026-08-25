@@ -23,6 +23,8 @@
     "allowedHosts": [],
     "maxDownloadBytes": 20971520,
     "maxImagePixels": 16777216,
+    "maxImageWidth": 8192,
+    "maxImageHeight": 8192,
     "maxVideoWidth": 1920,
     "maxVideoHeight": 1080,
     "maxConcurrentDownloads": 4,

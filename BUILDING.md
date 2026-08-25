@@ -68,11 +68,16 @@ curl http://127.0.0.1:8765/v1/health
 
 curl -X POST -H "Authorization: Bearer $STREAM_OVERLAY_TOKEN" \
   http://127.0.0.1:8765/v1/debug/test-alert
+
+curl -X POST -H "Authorization: Bearer $STREAM_OVERLAY_TOKEN" \
+  http://127.0.0.1:8765/v1/debug/test-image
 ```
 
 `debug/test-alert` draws a plain magenta rectangle for three seconds. It touches no files, no
-network and no media backend, so if it appears the API-to-HUD path is working and any further
-problem is in media loading. See `INTEGRATION_EXAMPLES.md` for real alerts.
+network and no media backend. `debug/test-image` draws a 64x64 checkerboard generated in memory
+and checks Minecraft texture registration and the textured HUD blit path. Both are asynchronous;
+poll the returned alert ID to see a build or media failure. See `README.md` for supported media
+formats and examples.
 
 ## Where the token lives
 

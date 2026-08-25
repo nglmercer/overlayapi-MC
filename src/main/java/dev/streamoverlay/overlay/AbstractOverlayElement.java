@@ -20,6 +20,7 @@ public abstract class AbstractOverlayElement implements OverlayElement {
 
     private OverlayState state = OverlayState.NEW;
     private boolean closed;
+    private String failureReason;
 
     protected AbstractOverlayElement(String id, int zIndex, float opacity) {
         this.id = id;
@@ -48,6 +49,11 @@ public abstract class AbstractOverlayElement implements OverlayElement {
         return state;
     }
 
+    @Override
+    public final String failureReason() {
+        return failureReason;
+    }
+
     public final float opacity() {
         return opacity;
     }
@@ -65,6 +71,12 @@ public abstract class AbstractOverlayElement implements OverlayElement {
         }
         state = next;
         return true;
+    }
+
+    /** Moves this element to FAILED and retains a safe diagnostic for the alert status endpoint. */
+    protected final boolean fail(String reason) {
+        failureReason = safeReason(reason);
+        return transition(OverlayState.FAILED);
     }
 
     @Override
@@ -90,5 +102,13 @@ public abstract class AbstractOverlayElement implements OverlayElement {
         } finally {
             state = OverlayState.DISPOSED;
         }
+    }
+
+    private static String safeReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "media element failed";
+        }
+        String singleLine = reason.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return singleLine.length() <= 512 ? singleLine : singleLine.substring(0, 512);
     }
 }

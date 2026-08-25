@@ -8,4 +8,8 @@ public interface ImageHandle extends MediaHandle {
 
     /** False once {@link #close()} has run; the renderer skips handles that are gone. */
     boolean isValid();
+
+    /** Advances an animated image; still images intentionally do nothing. */
+    default void tick(long nowNanos) {
+    }
 }

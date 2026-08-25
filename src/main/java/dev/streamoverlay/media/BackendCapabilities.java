@@ -17,4 +17,8 @@ public record BackendCapabilities(
     public static BackendCapabilities imagesAndSoundOnly(String name) {
         return new BackendCapabilities(name, false, false, false, false, 0);
     }
+
+    public static BackendCapabilities imagesAndSoundWithAnimatedImages(String name) {
+        return new BackendCapabilities(name, false, false, false, true, 0);
+    }
 }
