@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> **Canonical agent contract.** Human-facing docs are in [`docs/`](docs/) — [`README.md`](README.md) is the index. Keep normative constraints and Definition of Done here; human guidance lives in [`docs/contributing.md`](docs/contributing.md) and the other `docs/*.md` articles.
+
 ## Mission
 
 Implement a lightweight Minecraft Java live-stream overlay mod. The mod receives commands over a local REST API and renders only media needed for stream alerts: images/profile pictures, animated image/video overlays, and audio.
